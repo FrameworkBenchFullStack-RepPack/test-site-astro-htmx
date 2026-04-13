@@ -1,4 +1,4 @@
-# Astro Test Site
+# Test Site: Astro + HTMX
 
 Requires:
 
