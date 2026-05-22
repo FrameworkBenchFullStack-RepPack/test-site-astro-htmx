@@ -1,7 +1,5 @@
-import Fastify from "fastify";
-import fastifyMiddie from "@fastify/middie";
-import fastifyStatic from "@fastify/static";
-import fastifyCompress from "@fastify/compress";
+import express from "express";
+import compression from "compression";
 import { fileURLToPath } from "node:url";
 import { handler as ssrHandler } from "./dist/server/entry.mjs";
 import { loadEnv } from "vite";
@@ -13,13 +11,23 @@ const port = Number(env.PORT);
 
 if (isNaN(port)) throw new Error("PORT is not defined in env");
 
-const app = Fastify();
+const app = express();
 
-await app.register(fastifyCompress);
+app.use(
+  compression({
+    /** Disable compression on event-streams */
+    filter: (req, res) => {
+      const type = res.getHeader("Content-Type");
+      if (typeof type === "string" && type.startsWith("text/event-stream")) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  }),
+);
 
-await app
-  .register(fastifyStatic, {
-    root: fileURLToPath(new URL("./dist/client", import.meta.url)),
+app.use(
+  express.static(fileURLToPath(new URL("./dist/client", import.meta.url)), {
     cacheControl: false,
     setHeaders: (res, path) => {
       for (const [name, value] of securityHeaders) {
@@ -31,10 +39,11 @@ await app
         res.setHeader("Cache-Control", "public, max-age=86400");
       }
     },
-  })
-  .register(fastifyMiddie);
+  }),
+);
+
 app.use(ssrHandler);
 
-app.listen({ port });
+app.listen(port);
 
 console.log(`Server listening on http://localhost:${port}`);
